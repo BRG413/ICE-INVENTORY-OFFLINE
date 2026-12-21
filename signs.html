@@ -174,7 +174,7 @@ body.pull .signOnly,body:not(.pull) .pullOnly{display:none!important}
       <label>What to print (pick one or more — prints in the order you pick)</label>
       <div class="fmts" id="fmts" role="group" aria-label="What to print">
         <label class="fb"><input type="checkbox" value="lg" checked><span>Large sign<small>1 per page</small></span></label>
-        <label class="fb"><input type="checkbox" value="sm"><span>Small sign<small>4 per page</small></span></label>
+        <label class="fb"><input type="checkbox" value="sm"><span>Small sign<small id="smPerTxt">4 per page</small></span></label>
         <label class="fb"><input type="checkbox" value="tag"><span>Shelf tags<small>Vestcom / plain</small></span></label>
       </div>
       <p class="note" id="fmtOrder" style="margin-top:6px"></p>
@@ -255,6 +255,16 @@ body.pull .signOnly,body:not(.pull) .pullOnly{display:none!important}
     <button type="button" data-f="tag" style="min-height:56px;font-size:17px">3 · Shelf tag</button>
   </div>
   <div class="row" style="margin-top:10px;align-items:end"><div><label for="szCopies">Copies</label><input id="szCopies" type="number" min="1" value="1" inputmode="numeric"></div><div><button type="button" id="szCancel" style="width:100%">Cancel</button></div></div>
+</dialog>
+<dialog id="perDlg" style="max-width:420px;width:92vw">
+  <p style="margin:0 0 4px;font-weight:700;font-size:18px">Small signs per page?</p>
+  <p class="note" style="margin:0 0 10px">Same sign size; fewer per page leaves the other spots blank.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+    <button type="button" data-per="4" style="min-height:56px;font-size:20px">4</button>
+    <button type="button" data-per="3" style="min-height:56px;font-size:20px">3</button>
+    <button type="button" data-per="2" style="min-height:56px;font-size:20px">2</button>
+  </div>
+  <div class="btns" style="margin-top:10px"><button type="button" id="perCancel">Cancel</button></div>
 </dialog>
 <dialog id="camDlg" style="max-width:560px">
   <video id="camVid" playsinline muted autoplay style="width:100%;border-radius:8px;background:#000;aspect-ratio:4/3;object-fit:cover"></video>
@@ -427,14 +437,16 @@ let order=['lg'];
 function syncFmts(){document.querySelectorAll('#fmts input').forEach(x=>{const sp=x.nextElementSibling,old=sp.querySelector('.n');if(old)old.remove();const k=order.indexOf(x.value);x.checked=k>-1;if(k>-1&&order.length>1)sp.insertAdjacentHTML('beforeend',`<b class="n">${k+1}</b>`)});
   const nm={lg:'Large signs',sm:'Small signs',tag:'Shelf tags'};$('fmtOrder').textContent=order.length?'Print order: '+order.map(f=>nm[f]).join(' → '):'Pick at least one.';$('stockBox').hidden=!order.includes('tag')}
 $('fmts').addEventListener('change',e=>{const v=e.target.value;order=order.filter(x=>x!==v);if(e.target.checked)order.push(v);syncFmts();renderSheets()});
-function renderSheets(){
+let smPer=4;try{smPer=[2,3,4].includes(+localStorage.getItem('signmaker.smPer'))?+localStorage.getItem('signmaker.smPer'):4}catch(e){}
+const smOn=()=>order.includes('sm')&&items.some(i=>(pf[i.id]?(pf[i.id].sm||0):(picks[i.id]||0))>0);
+function renderSheets(){$('smPerTxt').textContent=smPer+' per page';
   const queue=[];items.forEach(i=>{const q=picks[i.id];for(let k=0;k<(q||0);k++)queue.push(i)});
   if(!queue.length||!order.length){$('sheets').innerHTML=`<div class="empty">${order.length?'Pick items on the left to see signs here.':'Pick Large, Small or Shelf tags.'}</div>`;return}
   const nm={lg:'Large signs',sm:'Small signs',tag:'Shelf tags'};let html='';
   for(const fmt of order){const queue=[];items.forEach(i=>{const n=pf[i.id]?(pf[i.id][fmt]||0):(picks[i.id]||0);for(let k=0;k<n;k++)queue.push(i)});if(!queue.length)continue;html+=`<div class="grp">${nm[fmt]}</div>`;
     if(fmt==='tag'){const st=STOCKS[$('stock').value]||STOCKS.vs,port=st.o==='port',per=st.c*st.r,nx=+$('nx').value||0,ny=+$('ny').value||0,q2=Array(Math.max(0,+$('skip').value||0)).fill(null).concat(queue);
       for(let p=0;p<q2.length;p+=per){html+=`<div class="pv${port?' port':''}"><div class="sheet${port?' port':''}">`+q2.slice(p,p+per).map((i,k)=>i?stagHTML(i,st.l+nx+k%st.c*st.w,st.t+ny+Math.floor(k/st.c)*(st.h+(st.ry||0)+(+$('rs').value||0)),st):'').join('')+'</div></div>'}}
-    else if(fmt==='sm'){for(let p=0;p<queue.length;p+=4){html+='<div class="pv"><div class="sheet">'+queue.slice(p,p+4).map((i,k)=>`<div class="cell" style="left:${k%2*5.5}in;top:${Math.floor(k/2)*4.25}in">${signHTML(i,true)}</div>`).join('')+'</div></div>'}}
+    else if(fmt==='sm'){for(let p=0;p<queue.length;p+=smPer){html+='<div class="pv"><div class="sheet">'+queue.slice(p,p+smPer).map((i,k)=>`<div class="cell" style="left:${k%2*5.5}in;top:${Math.floor(k/2)*4.25}in">${signHTML(i,true)}</div>`).join('')+'</div></div>'}}
     else html+=queue.map(i=>`<div class="pv"><div class="sheet">${signHTML(i,false)}</div></div>`).join('');}
   $('sheets').innerHTML=html;fit();fitTags();fitPrices();fitDeals();fitHdr();
 }
@@ -690,7 +702,13 @@ let framed=true;try{framed=window.self!==window.top}catch(e){}
 $('print').onclick=()=>{if(!document.querySelector('.sheet')){toast('Pick at least one item first (tick the box next to an item).');$('q').focus();return}
   {const np=Object.keys(picks).map(id=>items.find(x=>x.id===id)).filter(i=>i&&i.type!=='bogo'&&!String(i.deal||'').replace(/[$0.\/\s]/g,''));if(np.length){toast(`${np.length} picked item${np.length>1?'s have':' has'} no price (${np.slice(0,3).map(i=>i.name).join(', ')}) — add it with ✎ first.`);return}}
   if(framed){toast('Printing is blocked in this preview. Download sign-maker.html, open it in Chrome or Safari, then click Print signs.');return}
-  try{window.print()}catch(e){toast('Print was blocked. Press Ctrl+P (Cmd+P on Mac).')}};
+  if(smOn()){$('perDlg').querySelectorAll('[data-per]').forEach(b=>b.classList.toggle('go',+b.dataset.per===smPer));$('perDlg').showModal();setTimeout(()=>$('perDlg').querySelector('.go').focus(),30);return}
+  doPrint()};
+function doPrint(){try{window.print()}catch(e){toast('Print was blocked. Press Ctrl+P (Cmd+P on Mac).')}}
+function choosePer(n){smPer=n;try{localStorage.setItem('signmaker.smPer',n)}catch(e){}$('perDlg').close();renderSheets();setTimeout(doPrint,250)}
+$('perDlg').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(b)choosePer(+b.dataset.per)});
+$('perDlg').addEventListener('keydown',e=>{if(['2','3','4'].includes(e.key)){e.preventDefault();choosePer(+e.key)}});
+$('perCancel').onclick=()=>$('perDlg').close();
 
 const curType=()=>(document.querySelector('[name=f_type]:checked')||{}).value||'price';
 function curDeal(){const t=curType(),n=x=>String(+x||'').replace(/^0$/,'');
