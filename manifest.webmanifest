@@ -1,7 +1,7 @@
 {
  "name": "ICE Inventory Offline",
  "short_name": "ICE Offline",
- "description": "Store inventory: DSD receiving, counts, stock, shelf tags and reports.",
+ "description": "ICE (Inventory Control Engine): DSD receiving, counts, stock, signs, shelf tags and reports.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
