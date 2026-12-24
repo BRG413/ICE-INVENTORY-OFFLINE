@@ -210,6 +210,21 @@ details.rc[data-void="1"] summary{opacity:.55;text-decoration:line-through}
 #slip .sig{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}#slip .sig div{border-top:1px solid #000;padding-top:4px}
 @media print{body.slipping>*:not(#slip){display:none!important}body.slipping #slip{display:block!important}}
 main>section{min-width:0}
+/* home widgets: 2 across on a tablet in portrait, 3-4 in landscape */
+.wgo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.wgo button{font:700 18px var(--f-display);font-stretch:85%;min-height:76px;border:1px solid var(--accent);border-radius:4px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.wg{font:14px/1.45 var(--f-body);text-align:left;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px;min-height:150px;min-width:0;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.wg:hover{border-color:var(--accent)}
+.wg.hot{border-left:5px solid var(--tag)}
+.wg .k{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.wg .v{font:700 30px/1.2 var(--f-display);font-stretch:80%;font-variant-numeric:tabular-nums}
+.wg .n{font-size:13px;color:var(--muted)}
+.wg .r{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.wg .r span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg .r span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wg .progress{margin:4px 0}
+@media (max-width:560px){.wgo{grid-template-columns:1fr 1fr}.wgrid{grid-template-columns:1fr}.wg{min-height:0}}
 @media print{header.bar,.controls button,.btn,#banner,.toast{display:none!important}[data-pane]:not(#reports){display:none!important}#reports{display:block!important}body{background:#fff}.panel,.tile{break-inside:avoid;border-color:#bbb}.tscroll{overflow:visible}th{position:static}}
 </style>
 
@@ -217,6 +232,7 @@ main>section{min-width:0}
   <div class="wrap bar-in">
     <div class="brand"><h1><b>ICE</b>Inventory</h1><div class="meta"><span id="storeName">New Store</span> · <span class="live" id="live"><i></i><span id="liveTxt">Connecting…</span></span></div></div>
     <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="t-home" aria-selected="false" data-tab="home">Home</button>
       <button role="tab" id="t-receive" aria-selected="true" data-tab="receive">Receiving</button>
       <button role="tab" id="t-count" aria-selected="false" data-tab="count">Count</button>
       <button role="tab" id="t-stock" aria-selected="false" data-tab="stock">Stock on hand</button>
@@ -234,6 +250,11 @@ main>section{min-width:0}
 <div class="wrap">
 <main>
   <div class="banner" id="banner" hidden></div>
+
+  <section id="home" data-pane hidden>
+    <div class="wgo"><button data-go="receive">Receive</button><button data-go="count">Count</button><button data-go="items">Find item</button><button data-go="stock">Stock</button></div>
+    <div class="wgrid" id="widgets"></div>
+  </section>
 
   <section id="receive" data-pane>
     <div class="recv">
@@ -291,7 +312,7 @@ main>section{min-width:0}
       <div class="controls">
         <input type="search" id="s-q" placeholder="SKU or description" aria-label="Search stock">
         <select id="s-grp" aria-label="Department"></select><select id="s-dept" aria-label="Category"></select>
-        <select id="s-state" aria-label="Stock state"><option value="stocked">In stock</option><option value="">Full catalog</option><option value="low">Below presentation</option><option value="none">Not yet stocked</option><option value="neg">Negative</option></select>
+        <select id="s-state" aria-label="Stock state"><option value="stocked">In stock</option><option value="">Full catalog</option><option value="low">Below presentation</option><option value="none">Not yet stocked</option><option value="out">Sold through</option><option value="neg">Negative</option></select>
       </div>
       <div class="tscroll"><table id="s-table"><thead><tr>
         <th data-k="sku">SKU</th><th data-k="desc">Description</th><th data-k="grp">Department</th><th data-k="dept">Category</th><th class="num" data-k="qty">On hand</th><th class="num" data-k="shelf">Shelf</th><th data-k="state">Status</th>
@@ -809,8 +830,8 @@ function renderOpening(){
   $('o-tasks').innerHTML=tasks.map(t=>{const v=T['t_'+t.k];return `<label class="${v&&v.v?'done':''}"><input type="checkbox" data-ot="${esc(t.k)}" ${v&&v.v?'checked':''} ${can?'':'disabled'}><span class="t">${esc(t.l)}</span><span class="w">${v&&v.v?esc(who(v.by))+'<br>'+esc(when(v.at)):t.custom&&can?`<button class="x" data-orm="${esc(t.k)}" aria-label="Remove task" title="Remove task">×</button>`:''}</span></label>`}).join('');
   $('o-tasks').querySelectorAll('input[data-ot]').forEach(c=>c.onchange=()=>oStore({['t_'+c.dataset.ot]:{v:c.checked,by:myId,at:new Date().toISOString()}}));
   $('o-tasks').querySelectorAll('[data-orm]').forEach(b=>b.onclick=e=>{e.preventDefault();oStore({[b.dataset.orm]:{label:T[b.dataset.orm].label,at:T[b.dataset.orm].at,removed:true}})});
-  RPO=list}
-let RPO=[];
+  RPO=list;OSUM={pct,ready:dready,cats:rows.length,next:(tasks.find(t=>!(T['t_'+t.k]&&T['t_'+t.k].v))||{}).l};renderHome()}
+let RPO=[],OSUM=null;
 let oExists=new Set();
 async function oWrite(id,patch){if(!db){say('Sign in to claude.ai to save the checklist.');return}const cur=Object.assign({},opening.get(id)||{},patch);opening.set(id,cur);renderOpening();
   const ref=db.collection('opening').doc(id);try{if(oExists.has(id))await ref.update(patch);else{await ref.set(cur);oExists.add(id)}}catch(e){say(e&&e.code==='invalid_argument'?'You do not have permission to change the checklist.':'Did not save. Check your connection and try again.')}}
@@ -885,7 +906,7 @@ function renderArchive(){const m=arch.meta;const n=Object.values(RAW).reduce((a,
   if(!arBusy&&!$('ar-note').dataset.keep){$('ar-run').disabled=!(db&&isOwner&&dl);$('ar-backup').disabled=!(db&&dl);
     $('ar-note').textContent=!db?'Sign in to claude.ai to back up or archive.':!dl?'File downloads are not available in this view. Open the page in claude.ai in a browser.':!isOwner?'Only the owner or an editor can archive. Anyone can download a backup.':m&&m.history&&m.history.length?`Last archived ${when(m.history[m.history.length-1].at)} by ${who(m.history[m.history.length-1].by)}.`:''}}
 function backupData(){return JSON.stringify({app:'ICE Store Inventory',exportedAt:new Date().toISOString(),store:$('storeName').textContent,collections:Object.assign({},RAW,window.__iceLocal&&window.__iceLocal.users?{users:window.__iceLocal.users()}:{}),archive:{meta:arch.meta,chunks:Object.fromEntries(arch.chunks)}})}
-async function saveBackup(){if(!dl)throw{code:'unavailable'};const d=new Date();const fn=`ICE-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;return dl.save({filename:fn,data:backupData()})}
+async function saveBackup(){if(!dl)throw{code:'unavailable'};const d=new Date();const fn=`ICE-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;const res=await dl.save({filename:fn,data:backupData()});lsSet('ice-last-backup',new Date().toISOString());renderHome();return res}
 $('ar-backup').onclick=async()=>{try{await saveBackup();say('Backup saved.')}catch(e){say(e&&e.code==='declined'?'Backup not saved.':'Could not save the backup here. Open the page in a browser and try again.')}};
 let arSure=0,rsData=null,rsSure=0;
 if(window.__ICE_STANDALONE){$('ar-restore').hidden=false;$('ar-rnote').hidden=false}
@@ -920,16 +941,61 @@ $('ar-run').onclick=async()=>{if(arBusy||!db||!isOwner)return;const m=arch.meta|
   catch(e){note('The archive stopped partway. Stock is still correct; run it again to finish clearing old tickets.')}
   finally{arBusy=false;$('ar-run').textContent='Archive old tickets';$('ar-run').disabled=!(db&&isOwner&&dl);$('ar-backup').disabled=!(db&&dl);setTimeout(()=>{prog.hidden=true},1500);renderArchive()}};
 
+// ---------- home widgets ----------
+const goStock=st=>{$('s-q').value='';$('s-grp').value='';$('s-dept').innerHTML=catOpts('');$('s-state').value=st;ST.page=0;renderStock();show('stock')};
+const goReport=()=>{$('rp-period').value='week';renderReports();show('reports')};
+const goTicket=m=>{if(m!=='receive')lastCountMode=m;show(m==='receive'?'receive':'count');if(mode!==m)setMode(m)};
+const HOME_GO={receive:()=>goTicket('receive'),count:()=>goTicket('count'),items:()=>{show('items');$('i-back').click()},stock:()=>goStock('stocked'),
+  low:()=>goStock('low'),out:()=>goStock('out'),neg:()=>goStock('neg'),reports:goReport,log:()=>show('log'),opening:()=>show('opening'),
+  backup:()=>$('ar-backup').click(),price:k=>{openItem(k);show('items')},ticket:goTicket};
+function renderHome(){if($('home').hidden)return;
+  const W=[],row=(a,b)=>`<div class="r"><span>${esc(a)}</span><span>${b}</span></div>`,pl=(n,w)=>`${n.toLocaleString()} ${w}${n===1?'':'s'}`;
+  const add=(go,k,v,body,hot,arg)=>W.push(`<button class="wg${hot?' hot':''}" data-go="${go}"${arg?` data-arg="${esc(arg)}"`:''}><span class="k">${k}</span><span class="v">${v}</span>${body}</button>`);
+  const n=t=>`<span class="n">${t}</span>`;
+  // unposted tickets
+  [['receive','Unposted receipt'],['count','Unposted count'],['adjust','Unposted adjustment']].forEach(([m,l])=>{const L=m===mode?lines:tickets[m]||[];if(L.length)add('ticket',l,pl(L.length,'line'),n('Not in stock yet. Tap to finish it.'),true,m)});
+  // stock needing attention
+  const S={low:[0,{}],out:[0,{}],neg:[0,{}]};for(const it of items.values()){const x=S[stateOf(it)];if(x){x[0]++;const g=grpOf(it);x[1][g]=(x[1][g]||0)+1}}
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([g,c])=>row(g,c.toLocaleString())).join('');
+  add('low','Low on shelf',S.low[0].toLocaleString(),S.low[0]?top(S.low[1]):n('Nothing below its shelf minimum'),S.low[0]);
+  add('out','Sold through',S.out[0].toLocaleString(),S.out[0]?top(S.out[1]):n('No stocked items at zero'),S.out[0]);
+  if(S.neg[0])add('neg','Negative stock',S.neg[0].toLocaleString(),n('Count these to correct them'),true);
+  // tickets: today and this week
+  const now=new Date(),day=d0(now),wk=monOf(now),live=receipts.filter(r=>!r.voided&&r.at&&new Date(r.at)>=wk);
+  const net=r=>r.lines.reduce((a,l)=>a+(Number(l.qty)||0)*(Number(l.cost)||0),0);
+  const rec=live.filter(r=>r.kind==='receive'),tr=rec.filter(r=>new Date(r.at)>=day);
+  add('log','Received today',fmtK(tr.reduce((a,r)=>a+net(r),0)),n(`${pl(tr.length,'ticket')} · ${fmtN(tr.reduce((a,r)=>a+r.lines.reduce((b,l)=>b+Math.max(0,Number(l.qty)||0),0),0))} units`));
+  const off=rec.filter(r=>r.invoiceTotal!=null).map(r=>({r,d:+(net(r)-r.invoiceTotal).toFixed(2)})).filter(x=>Math.abs(x.d)>=0.01).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));
+  add('reports','Invoices off this week',off.length,off.length?off.slice(0,3).map(x=>row(x.r.vendor||'No vendor',fmt$(x.d))).join(''):n('Every invoice matched'),off.length);
+  let lost=0;const by={};for(const r of live){if(r.kind!=='adjust'||!SHRINK.has(r.count?'Cycle count':r.reason||'Other'))continue;for(const l of r.lines){const q=Number(l.qty)||0;if(q>=0)continue;const it=items.get(keyOf(l.sku)),d=-q*lineCost(l),g=it?it.dept:'Added items';lost+=d;by[g]=(by[g]||0)+d}}
+  add('reports','Shrink this week',fmtK(lost),lost?Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([g,d])=>row(g,fmt$(d))).join(''):n('No losses logged'));
+  const V={};rec.forEach(r=>{const v=(vendors.get(r.vendorId)||{}).name||r.vendor||'No vendor';V[v]=(V[v]||0)+net(r)});const vs=Object.entries(V).sort((a,b)=>b[1]-a[1]);
+  add('reports','Vendors this week',vs.length,vs.length?vs.slice(0,3).map(([v,d])=>row(v,fmt$(d))).join(''):n('No deliveries yet this week'));
+  // retail price changes in the last 7 days
+  const since=new Date(Date.now()-7*864e5).toISOString(),P=[];for(const [k,e] of itemEdits){const h=(e.hist||[]).filter(c=>c.at>=since&&c.ch&&c.ch.ur).pop(),it=items.get(k);if(h&&it)P.push({k,it,at:h.at,p:h.ch.ur[1]})}
+  P.sort((a,b)=>b.at.localeCompare(a.at));
+  add(P.length?'price':'items','Price changes, 7 days',P.length,P.length?P.slice(0,3).map(x=>row(x.it.desc,fmt$(x.p))).join('')+n('Check shelf tags. Tap for the newest.'):n('No retail prices changed'),false,P.length?P[0].k:'');
+  if(OSUM)add('opening','Store opening',OSUM.pct+'%',`<div class="progress"><b style="width:${OSUM.pct}%"></b></div>`+n(OSUM.next?'Next: '+esc(OSUM.next):`${OSUM.ready} of ${OSUM.cats} categories ready`));
+  const lb=lsGet('ice-last-backup'),age=lb?Math.round((day-d0(lb))/864e5):null;
+  add('backup','Last backup',age==null?'Never':age<=0?'Today':pl(age,'day')+' ago',n('Data lives only on this device. Tap to save a backup file.'),age==null||age>=7);
+  $('widgets').innerHTML=W.join('')}
+$('home').onclick=e=>{const b=e.target.closest('[data-go]');if(b)HOME_GO[b.dataset.go](b.dataset.arg)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderHome()});
+
 // ---------- tabs ----------
 const tabs=document.querySelectorAll('nav.tabs button');
 let lastCountMode='count';
 function show(id){const pane=id==='count'?'receive':id;tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===id));document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.id!==pane);lsSet('ice-store-tab',id);window.scrollTo(0,0);
-  if(id==='receive'&&mode!=='receive')setMode('receive');if(id==='count'&&mode==='receive')setMode(lastCountMode);if(pane==='receive')setTimeout(()=>scan.focus(),0)}
+  if(id==='receive'&&mode!=='receive')setMode('receive');if(id==='count'&&mode==='receive')setMode(lastCountMode);if(pane==='receive')setTimeout(()=>scan.focus(),0);if(id==='home')renderHome()}
 tabs.forEach(b=>b.onclick=()=>show(b.dataset.tab));
-let start=(location.hash||'').slice(1);if(!$('t-'+start))start=lsGet('ice-store-tab')||(mode==='receive'?'receive':'count');if(!$('t-'+start))start='receive';
+let start=(location.hash||'').slice(1);if(!$('t-'+start))start=lsGet('ice-store-tab')||'home';if(!$('t-'+start))start='home';
+// home screen icon shortcuts open #receive, #count…; drop the hash so the same shortcut works twice
+const fromHash=location.hash.slice(1)===start;
+const dropHash=()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search)};dropHash();
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&$('t-'+h)){(HOME_GO[h]||show)(h);dropHash()}});
 
 function renderAll(){recompute();renderLines();renderStock();renderOverview();renderLog();renderVendors();renderReports();renderItems();renderOpening();renderArchive();fillVendorSelect()}
-setMode(mode);renderAll();show(start);
+setMode(mode);renderAll();(fromHash&&HOME_GO[start]||show)(start);
 
 // ---------- connect ----------
 const banner=$('banner');
